@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0A0F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="4-Day Upper/Lower Split with Progressive Overload tracking, push-up progression, and workout logging." />
+  <title>Workout Tracker — Progressive Overload</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+  // ─── DATA MODEL ──────────────────────────────────────────────────────────────
+  const WEEKS = 12;
+
+  const pushupProgression = [
+    { phase: 1, name: "Wall Push-Up", duration: "Weeks 1–2", sets: "3", reps: "12–15", rest: "60s", wristAngle: "~70° from vertical — minimal load", cue: "Stand arm's length from wall. Hands at shoulder width & height. Keep body straight. Lower chest to wall, press back. Move feet slightly further each session as it gets easy.", unlock: "3×15 with zero wrist discomfort on both days", color: "#4ECDC4" },
+    { phase: 2, name: "Incline Push-Up (High)", duration: "Weeks 3–4", sets: "3", reps: "10–12", rest: "60s", wristAngle: "~45° — moderate load", cue: "Hands on a kitchen counter or sturdy table. Body straight from head to heels. Lower chest toward surface, elbows at ~45°. Big jump from the wall — take it slow.", unlock: "3×12 pain-free across both sessions", color: "#F7B731" },
+    { phase: 3, name: "Incline Push-Up (Low)", duration: "Weeks 5–6", sets: "3", reps: "10–12", rest: "75s", wristAngle: "~25° — significant load", cue: "Hands on a low bench, sofa arm, or sturdy chair. Focus on wrist position — fingers spread wide, press through all five fingers.", unlock: "3×12 pain-free, wrist feels stable throughout", color: "#FC5C65" },
+    { phase: 4, name: "Knee Push-Up", duration: "Weeks 7–8", sets: "3", reps: "10–15", rest: "75s", wristAngle: "90° — ~60% of body weight", cue: "Knees on floor, hands slightly wider than shoulders. Body straight from knees to head — don't let hips sag. First full wrist extension movement — go slowly.", unlock: "3×15 with zero pain or discomfort", color: "#A55EEA" },
+    { phase: 5, name: "Full Push-Up", duration: "Weeks 9–12", sets: "3–4", reps: "8–12", rest: "90s", wristAngle: "90° — full body weight", cue: "Toes and hands. Brace core and glutes. Lower until chest nearly touches floor. Press back explosively. If wrist protests, drop back to Phase 4.", unlock: "You're there. Add reps, sets, or elevate feet over time.", color: "#26de81" },
+  ];
+
+  const plan = {
+    days: [
+      {
+        id: "A", label: "Day 1", name: "Upper A", focus: "Push + Biceps", accent: "#4ECDC4", tag: "MON",
+        note: "Push-up variation first. Use whichever phase you're on — it's your primary chest movement.",
+        exercises: [
+          { name: "Push-Up Progression", isPushup: true, sets: 3, repRange: [8,15], restSecs: 90, startWeight: 0, increment: 0, unit: "BW", note: "See Push-Up tab for your current phase." },
+          { name: "Dumbbell Floor Press", sets: 3, repRange: [10,12], restSecs: 90, startWeight: 10, increment: 2, unit: "kg", note: "Neutral wrist grip — elbows at 45°. When you hit 3×12, add 2kg next session." },
+          { name: "Dumbbell Overhead Press", sets: 3, repRange: [10,12], restSecs: 90, startWeight: 10, increment: 2, unit: "kg", note: "Press in slight forward arc. Lower to ear level. Add 2kg once you hit 3×12." },
+          { name: "Dumbbell Lateral Raise", sets: 3, repRange: [12,15], restSecs: 60, startWeight: 6, increment: 1, unit: "kg", note: "Lead with elbows. Slow, controlled. Add 1kg when 3×15 feels easy." },
+          { name: "Barbell Curl", sets: 3, repRange: [10,12], restSecs: 75, startWeight: 10, increment: 2.5, unit: "kg", note: "Close grip, wrist neutral. 3-second lowering phase. +2.5kg when you hit 3×12." },
+          { name: "Dumbbell Hammer Curl", sets: 3, repRange: [10,12], restSecs: 75, startWeight: 10, increment: 2, unit: "kg", note: "Thumb-up, zero rotation. +2kg when you hit 3×12 consistently." },
+        ],
+      },
+      {
+        id: "B", label: "Day 2", name: "Lower A", focus: "Quads + Glutes", accent: "#F7B731", tag: "TUE",
+        note: "Pure lower body — wrist fully rested. Push hard today.",
+        exercises: [
+          { name: "Barbell Back Squat", sets: 4, repRange: [8,10], restSecs: 120, startWeight: 15, increment: 2.5, unit: "kg", note: "Bar on upper traps. Chest tall, knees over toes. +2.5kg when you hit 4×10 cleanly." },
+          { name: "Romanian Deadlift", sets: 4, repRange: [10,12], restSecs: 120, startWeight: 15, increment: 2.5, unit: "kg", note: "Hinge at hips, bar close to legs. Feel hamstring stretch. +2.5kg at 4×12." },
+          { name: "Leg Extension", sets: 4, repRange: [12,15], restSecs: 75, startWeight: 5, increment: 2.5, unit: "kg", note: "Pause 1s at top. Slow lowering. +2.5kg when 4×15 is comfortable." },
+          { name: "Barbell Hip Thrust", sets: 3, repRange: [12,15], restSecs: 90, startWeight: 10, increment: 2.5, unit: "kg", note: "Upper back on bench, bar across hips. Drive through heels. +2.5kg at 3×15." },
+          { name: "Dumbbell Walking Lunge", sets: 3, repRange: [10,10], restSecs: 75, startWeight: 10, increment: 2, unit: "kg", note: "10 reps each leg. Torso upright. +2kg when it feels controlled throughout." },
+          { name: "Standing Calf Raise", sets: 3, repRange: [15,20], restSecs: 60, startWeight: 10, increment: 2.5, unit: "kg", note: "Full range, slow. +2.5kg when 3×20 feels easy." },
+        ],
+      },
+      {
+        id: "C", label: "Day 3", name: "Upper B", focus: "Pull + Triceps", accent: "#FC5C65", tag: "THU",
+        note: "Pulling focus — wrist stays neutral throughout. This is your biggest back day.",
+        exercises: [
+          { name: "Barbell Bent-Over Row", sets: 4, repRange: [8,10], restSecs: 120, startWeight: 15, increment: 2.5, unit: "kg", note: "Underhand grip, wrist neutral. Pull to navel. +2.5kg when you hit 4×10." },
+          { name: "Dumbbell Single-Arm Row", sets: 3, repRange: [10,12], restSecs: 90, startWeight: 5, increment: 2, unit: "kg", note: "Brace on bench. Row elbow high. +2kg at 3×12 each side." },
+          { name: "Barbell Upright Row", sets: 3, repRange: [10,12], restSecs: 90, startWeight: 10, increment: 2.5, unit: "kg", note: "Wide grip. Pull to chin. +2.5kg at 3×12." },
+          { name: "Dumbbell Shrug", sets: 3, repRange: [15,15], restSecs: 60, startWeight: 10, increment: 2, unit: "kg", note: "Hold 1s at top. Straight up-down. +2kg when 3×15 feels effortless." },
+          { name: "Overhead Tricep Extension", sets: 3, repRange: [10,12], restSecs: 75, startWeight: 5, increment: 2, unit: "kg", note: "Both hands on one DB. Elbows in. Wrist straight. +2kg at 3×12." },
+          { name: "Tricep Kickback", sets: 3, repRange: [12,15], restSecs: 60, startWeight: 6, increment: 1, unit: "kg", note: "Upper arm parallel to floor. Full extension. +1kg at 3×15." },
+        ],
+      },
+      {
+        id: "D", label: "Day 4", name: "Lower B + Core", focus: "Hamstrings + Core", accent: "#A55EEA", tag: "FRI",
+        note: "Heavy hinge day. Wrist fully rested — bring everything to the deadlift.",
+        exercises: [
+          { name: "Barbell Deadlift", sets: 4, repRange: [6,8], restSecs: 150, startWeight: 15, increment: 2.5, unit: "kg", note: "Overhand or mixed grip. Brace hard. +2.5kg when you hit 4×8 with perfect form." },
+          { name: "Leg Curl (Bench)", sets: 4, repRange: [12,15], restSecs: 75, startWeight: 5, increment: 2.5, unit: "kg", note: "Slow and controlled. Hamstrings only — no momentum. +2.5kg at 4×15." },
+          { name: "Barbell Reverse Lunge", sets: 3, repRange: [10,10], restSecs: 90, startWeight: 10, increment: 2.5, unit: "kg", note: "Step backward. Easier on knees. +2.5kg when 3×10 each leg feels controlled." },
+          { name: "Dumbbell Goblet Squat", sets: 3, repRange: [12,15], restSecs: 75, startWeight: 5, increment: 2, unit: "kg", note: "One DB at chest. Deep as comfortable. +2kg at 3×15." },
+          { name: "Ab Roller", sets: 3, repRange: [8,12], restSecs: 60, startWeight: 0, increment: 0, unit: "BW", note: "From knees. Slow rollout, brace hard. Progress by adding reps, then try full extension." },
+          { name: "Dead Bug", sets: 3, repRange: [8,8], restSecs: 60, startWeight: 0, increment: 0, unit: "BW", note: "8 each side. Lower back flat to floor throughout. Progress by adding 1 rep/side per week." },
+        ],
+      },
+    ],
+  };
+
+  // ─── STORAGE ─────────────────────────────────────────────────────────────────
+  const STORAGE_KEY = "workout_po_v3";
+  const load = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { return {}; } };
+  const save = (data) => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {} };
+
+  // ─── STATE ───────────────────────────────────────────────────────────────────
+  let state = {
+    tab: "plan",
+    activeDay: "A",
+    currentPhase: 1,
+    currentWeek: 1,
+    storage: load(),
+    checked: {},
+    logModal: null,
+    logInput: { weight: "", reps: "" },
+    phaseChecked: {},
+    installPrompt: null,
+    showInstallBanner: false,
+  };
+
+  function setState(patch) {
+    Object.assign(state, typeof patch === "function" ? patch(state) : patch);
+    render();
+  }
+
+  // ─── HELPERS ─────────────────────────────────────────────────────────────────
+  const persist = (next) => { state.storage = next; save(next); };
+  const getLog = (dayId, exIdx) => state.storage[`${dayId}-${exIdx}-w${state.currentWeek}`] || null;
+  const getPrevLog = (dayId, exIdx) => {
+    for (let w = state.currentWeek - 1; w >= 1; w--) {
+      const l = state.storage[`${dayId}-${exIdx}-w${w}`];
+      if (l) return l;
+    }
+    return null;
+  };
+
+  const getSuggestedWeight = (dayId, exIdx, ex) => {
+    const prev = getPrevLog(dayId, exIdx);
+    if (!prev) return ex.startWeight;
+    const prevReps = parseInt(prev.reps);
+    const prevWeight = parseFloat(prev.weight);
+    if (prevReps >= ex.repRange[1] && ex.increment > 0) return prevWeight + ex.increment;
+    return prevWeight;
+  };
+
+  const deloadSets = (sets) => Math.max(2, Math.ceil(sets * 0.6));
+
+  // ─── ACTIONS ─────────────────────────────────────────────────────────────────
+  function saveLog() {
+    if (!state.logModal) return;
+    const { dayId, exIdx } = state.logModal;
+    const key = `${dayId}-${exIdx}-w${state.currentWeek}`;
+    persist({ ...state.storage, [key]: { weight: state.logInput.weight, reps: state.logInput.reps, week: state.currentWeek } });
+    setState({ logModal: null, logInput: { weight: "", reps: "" } });
+  }
+
+  function openLog(dayId, exIdx, exName, ex) {
+    const prev = getPrevLog(dayId, exIdx);
+    setState({
+      logInput: {
+        weight: prev ? prev.weight : String(ex.startWeight),
+        reps: prev ? prev.reps : String(ex.repRange[0]),
+      },
+      logModal: { dayId, exIdx, exName, ex },
+    });
+  }
+
+  function toggleCheck(key) {
+    state.checked = { ...state.checked, [key]: !state.checked[key] };
+    render();
+  }
+
+  function togglePhaseCheck(k) {
+    state.phaseChecked = { ...state.phaseChecked, [k]: !state.phaseChecked[k] };
+    render();
+  }
+
+  // ─── ESCAPING ────────────────────────────────────────────────────────────────
+  function esc(str) {
+    const d = document.createElement("div");
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  // ─── RENDER ──────────────────────────────────────────────────────────────────
+  function render() {
+    const app = document.getElementById("app");
+    const { tab, activeDay, currentPhase, currentWeek, checked, logModal, logInput, phaseChecked, showInstallBanner } = state;
+    const isDeloadWeek = currentWeek % 4 === 0;
+    const current = plan.days.find(d => d.id === activeDay);
+    const completedCount = current.exercises.filter((_, i) => checked[`${activeDay}-${i}`]).length;
+    const progress = (completedCount / current.exercises.length) * 100;
+    const activePhaseData = pushupProgression.find(p => p.phase === currentPhase);
+    const totalPhaseSessions = 4;
+    const completedSessions = Object.keys(phaseChecked).filter(k => k.startsWith(`p${currentPhase}-`)).length;
+
+    let html = "";
+
+    // ── MODAL ──
+    if (logModal) {
+      const ex = logModal.ex;
+      const suggested = getSuggestedWeight(logModal.dayId, logModal.exIdx, ex);
+      html += `
+        <div class="modal-overlay" id="modal-overlay">
+          <div class="modal-sheet">
+            <div class="modal-week">Week ${currentWeek} · Log Set</div>
+            <div class="modal-title">${esc(logModal.exName)}</div>
+            ${ex.increment > 0 ? `<div class="modal-target">Target: ${ex.repRange[0]}–${ex.repRange[1]} reps · Suggested: ${suggested}${ex.unit}</div>` : ""}
+            <div class="modal-inputs">
+              <div class="modal-field">
+                <div class="modal-field-label">Weight (${esc(ex.unit)})</div>
+                <input class="modal-input" id="modal-weight" type="number" inputmode="decimal" value="${esc(logInput.weight)}" placeholder="${ex.startWeight}" ${ex.unit === "BW" ? "disabled" : ""} />
+              </div>
+              <div class="modal-field">
+                <div class="modal-field-label">Reps Achieved</div>
+                <input class="modal-input" id="modal-reps" type="number" inputmode="numeric" value="${esc(logInput.reps)}" placeholder="${ex.repRange[0]}" />
+              </div>
+            </div>
+            <div class="modal-actions">
+              <button class="modal-cancel" id="btn-cancel">Cancel</button>
+              <button class="modal-save" id="btn-save" style="background:${current.accent}">Save Log</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ── TOP NAV ──
+    html += `<div class="top-nav"><div class="nav-inner">`;
+
+    // Header row
+    html += `<div class="nav-header">
+      <div>
+        <div class="nav-subtitle">Progressive Overload</div>
+        <h1 class="nav-title">4-Day Upper / Lower Split</h1>
+      </div>
+      <div class="week-selector">
+        <button class="week-btn" id="week-prev">‹</button>
+        <div class="week-label">
+          <div class="week-num" ${isDeloadWeek ? `style="color:var(--accent-yellow)"` : ""}>Wk ${currentWeek}</div>
+          ${isDeloadWeek ? `<div class="week-deload">DELOAD</div>` : ""}
+        </div>
+        <button class="week-btn" id="week-next">›</button>
+      </div>
+    </div>`;
+
+    // Deload banner
+    if (isDeloadWeek) {
+      html += `<div class="deload-banner">⚡ Deload week — do 60% of normal sets at the same weight. Let your body recover and come back stronger.</div>`;
+    }
+
+    // Tabs
+    const tabs = [{ id: "plan", label: "Workout Plan" }, { id: "pushup", label: "Push-Up Track" }, { id: "progress", label: "My Progress" }];
+    html += `<div class="tabs">`;
+    tabs.forEach(t => {
+      html += `<button class="tab-btn ${tab === t.id ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`;
+    });
+    html += `</div>`;
+
+    // Day selector (plan tab only)
+    if (tab === "plan") {
+      html += `<div class="day-selector">`;
+      plan.days.forEach(d => {
+        const active = activeDay === d.id;
+        html += `<button class="day-btn ${active ? "active" : ""}" data-day="${d.id}" style="${active ? `background:${d.accent};color:#0A0A0F;border-color:transparent` : "color:#666"}">
+          <div class="day-tag" style="color:${active ? "#0A0A0F" : d.accent}">${d.tag}</div>
+          <div class="day-name">${d.name}</div>
+        </button>`;
+      });
+      html += `</div>`;
+    }
+
+    html += `</div></div>`; // close nav-inner, top-nav
+
+    // ── CONTENT ──
+    html += `<div class="content">`;
+
+    // ── Install Banner ──
+    if (showInstallBanner) {
+      html += `<div class="install-banner" id="install-banner">
+        <div class="text">📲 Install this app<span>Add to home screen for quick access & offline use</span></div>
+        <button class="install-btn" id="btn-install">Install</button>
+        <button class="install-dismiss" id="btn-dismiss-install">✕</button>
+      </div>`;
+    }
+
+    // ══ PLAN TAB ══
+    if (tab === "plan" && current) {
+      // Day header card
+      html += `<div class="day-header" style="background:linear-gradient(135deg, ${current.accent}18 0%, #12121C 100%);border-color:${current.accent}40">
+        <div class="day-header-top">
+          <div>
+            <div class="day-meta" style="color:${current.accent}">${current.tag} · ${current.label}</div>
+            <div class="day-title">${current.name}</div>
+            <div class="day-focus">${current.focus}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="day-counter" style="color:${current.accent}">${completedCount}</div>
+            <div class="day-counter-label">of ${current.exercises.length}</div>
+          </div>
+        </div>
+        ${current.note ? `<div class="day-note" style="border-left:3px solid ${current.accent}60">${esc(current.note)}</div>` : ""}
+        <div class="progress-track"><div class="progress-fill" style="width:${progress}%;background:${current.accent}"></div></div>
+      </div>`;
+
+      // Exercise cards
+      current.exercises.forEach((ex, i) => {
+        const key = `${activeDay}-${i}`;
+        const done = !!checked[key];
+        const log = getLog(activeDay, i);
+        const prev = getPrevLog(activeDay, i);
+        const suggested = getSuggestedWeight(activeDay, i, ex);
+        const actualSets = isDeloadWeek ? deloadSets(ex.sets) : ex.sets;
+        const hitTarget = prev && parseInt(prev.reps) >= ex.repRange[1] && ex.increment > 0;
+
+        html += `<div class="exercise-card ${done ? "done" : ""}" style="animation-delay:${i * 0.05}s">
+          <div class="exercise-row">
+            <div class="checkbox ${done ? "checked" : ""}" data-check="${key}">${done ? "✓" : ""}</div>
+            <div class="exercise-content">
+              <div class="exercise-header">
+                <div>
+                  <span class="exercise-name ${done ? "done" : ""}">${esc(ex.name)}</span>
+                  ${ex.isPushup ? `<span class="badge badge-phase">PH.${currentPhase}</span>` : ""}
+                  ${hitTarget && !ex.isPushup ? `<span class="badge badge-add">↑ ADD WEIGHT</span>` : ""}
+                </div>
+                <span class="rep-badge" style="background:${current.accent}20;color:${current.accent};border:1px solid ${current.accent}40">${actualSets}×${ex.repRange[0]}–${ex.repRange[1]}</span>
+              </div>`;
+
+        // Weight row
+        if (!ex.isPushup) {
+          const logBtnStyle = log
+            ? `background:#26de8120;border:1px solid #26de8140;color:#26de81`
+            : `background:${current.accent}20;border:1px solid ${current.accent}40;color:${current.accent}`;
+          const logBtnText = log ? `✓ ${log.weight}${ex.unit} × ${log.reps}` : "Log";
+
+          html += `<div class="weight-row">
+            <div class="weight-info">
+              ${ex.unit !== "BW"
+                ? `Target: <strong>${suggested}${ex.unit}</strong>${prev ? `<span class="prev">prev: ${prev.weight}${ex.unit} × ${prev.reps}</span>` : ""}`
+                : "Bodyweight"}
+            </div>
+            <button class="log-btn" style="${logBtnStyle}" data-log="${i}">${logBtnText}</button>
+          </div>`;
+        }
+
+        // Note
+        const noteColor = ex.isPushup ? "#4ECDC4" : current.accent;
+        const phaseData = pushupProgression.find(p => p.phase === currentPhase);
+        const noteText = ex.isPushup
+          ? `Current: ${phaseData?.name} — ${phaseData?.sets}×${phaseData?.reps}. Track in Push-Up tab.`
+          : `💬 ${ex.note}`;
+
+        html += `<div class="exercise-note" style="border-left:3px solid ${noteColor}50">${esc(noteText)}</div>`;
+
+        html += `</div></div></div>`; // close exercise-content, exercise-row, exercise-card
+      });
+
+      // Session complete
+      if (completedCount === current.exercises.length) {
+        html += `<div class="session-complete">
+          <div class="icon">🎯</div>
+          <div class="title">Session Complete!</div>
+          <div class="sub">Rest up. You're building something.</div>
+        </div>`;
+      }
+
+      // PO explainer
+      const rules = [
+        { icon: "1️⃣", text: "Each exercise has a rep range (e.g. 10–12). Work within that range every set." },
+        { icon: "2️⃣", text: "When you hit the TOP of the rep range on ALL sets → add weight next session (see the increment on each exercise)." },
+        { icon: "3️⃣", text: "If you fall short of the bottom of the rep range, keep the same weight until you do." },
+        { icon: "4️⃣", text: "Every 4th week is a Deload — fewer sets, same weight. This is when you actually grow." },
+      ];
+      html += `<div class="po-explainer">
+        <div class="section-label">How Progressive Overload Works Here</div>
+        ${rules.map(r => `<div class="po-rule"><span>${r.icon}</span><span>${r.text}</span></div>`).join("")}
+      </div>`;
+    }
+
+    // ══ PUSH-UP TAB ══
+    if (tab === "pushup") {
+      // Phase selector
+      html += `<div>
+        <div class="section-label" style="margin-bottom:10px">Your Phase</div>
+        <div class="phase-selector">
+          ${pushupProgression.map(p => {
+            const active = currentPhase === p.phase;
+            return `<button class="phase-btn" data-phase="${p.phase}" style="${active ? `background:${p.color};color:#0A0A0F;border:none` : `background:#12121C;color:#555;border:1px solid #1E1E2E`}">Phase ${p.phase}</button>`;
+          }).join("")}
+        </div>
+      </div>`;
+
+      if (activePhaseData) {
+        // Phase card
+        html += `<div class="phase-card" style="background:linear-gradient(135deg, ${activePhaseData.color}18 0%, #12121C 60%);border:1px solid ${activePhaseData.color}40">
+          <div class="phase-card-top">
+            <div>
+              <div class="phase-meta" style="color:${activePhaseData.color}">Phase ${activePhaseData.phase} · ${activePhaseData.duration}</div>
+              <div class="phase-title">${activePhaseData.name}</div>
+              <div class="phase-angle">${activePhaseData.wristAngle}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="phase-sets" style="color:${activePhaseData.color}">${activePhaseData.sets}×</div>
+              <div class="phase-reps">${activePhaseData.reps}</div>
+            </div>
+          </div>
+          <div class="phase-stats">
+            ${[{ label: "Sets", val: activePhaseData.sets }, { label: "Reps", val: activePhaseData.reps }, { label: "Rest", val: activePhaseData.rest }]
+              .map(s => `<div class="stat-box"><div class="stat-val" style="color:${activePhaseData.color}">${s.val}</div><div class="stat-label">${s.label}</div></div>`).join("")}
+          </div>
+        </div>`;
+
+        // Technique card
+        html += `<div class="technique-card" style="border-left:4px solid ${activePhaseData.color}">
+          <div class="section-label">Technique</div>
+          <div style="font-size:13px;color:#B0ADA8;line-height:1.75">${esc(activePhaseData.cue)}</div>
+        </div>`;
+
+        // Unlock card
+        html += `<div class="unlock-card">
+          <div class="unlock-label">🔓 Unlock Next Phase</div>
+          <div style="font-size:13px;color:#8A8A8A;line-height:1.6">${esc(activePhaseData.unlock)}</div>
+        </div>`;
+
+        // Session tracker
+        html += `<div style="margin-bottom:20px">
+          <div class="section-label" style="margin-bottom:10px">Session Tracker — Phase ${activePhaseData.phase}</div>
+          <div class="session-tracker">
+            ${Array.from({ length: totalPhaseSessions }).map((_, i) => {
+              const k = `p${currentPhase}-s${i}`;
+              const done = !!phaseChecked[k];
+              return `<button class="sess-btn" data-sess="${k}" style="${done ? `background:${activePhaseData.color};color:#0A0A0F;border:none` : `background:#12121C;color:#444;border:1px solid #1E1E2E`}">${done ? "✓" : `Sess ${i + 1}`}</button>`;
+            }).join("")}
+          </div>
+          <div style="font-size:11px;color:#444;margin-top:8px">
+            ${completedSessions}/${totalPhaseSessions} sessions
+            ${completedSessions === totalPhaseSessions && activePhaseData.phase < 5 ? `<span style="color:#26de81;margin-left:8px">→ Ready for Phase ${activePhaseData.phase + 1}!</span>` : ""}
+            ${completedSessions === totalPhaseSessions && activePhaseData.phase === 5 ? `<span style="color:#26de81;margin-left:8px">→ Full push-ups! 💪</span>` : ""}
+          </div>
+        </div>`;
+
+        // Roadmap
+        html += `<div class="section-label" style="margin-bottom:10px">Road Map</div>`;
+        pushupProgression.forEach(p => {
+          const active = currentPhase === p.phase;
+          html += `<div class="roadmap-item" data-roadmap="${p.phase}" style="background:${active ? p.color + "15" : "#12121C"};border:1px solid ${active ? p.color + "50" : "#1E1E2E"}">
+            <div class="roadmap-circle" style="background:${p.color}22;border:2px solid ${p.color}60;color:${p.color}">${p.phase}</div>
+            <div style="flex:1">
+              <div class="roadmap-name" style="color:${active ? "#EEEAE4" : "#888"}">${p.name}</div>
+              <div class="roadmap-detail">${p.duration} · ${p.sets}×${p.reps}</div>
+            </div>
+            ${active ? `<div class="roadmap-current" style="color:${p.color}">CURRENT</div>` : ""}
+          </div>`;
+        });
+      }
+    }
+
+    // ══ PROGRESS TAB ══
+    if (tab === "progress") {
+      html += `<div class="section-label" style="margin-bottom:16px">Your Logged Lifts — All Time</div>`;
+      let hasAny = false;
+
+      plan.days.forEach(day => {
+        const dayHasLog = day.exercises.some((_, i) => Object.keys(state.storage).some(k => k.startsWith(`${day.id}-${i}-`)));
+        if (!dayHasLog) return;
+        hasAny = true;
+
+        html += `<div style="margin-bottom:24px">`;
+        html += `<div class="progress-day-label" style="color:${day.accent}">${day.name} — ${day.focus}</div>`;
+
+        day.exercises.forEach((ex, i) => {
+          if (ex.isPushup) return;
+          const logs = [];
+          for (let w = 1; w <= WEEKS; w++) {
+            const l = state.storage[`${day.id}-${i}-w${w}`];
+            if (l) logs.push({ week: w, ...l });
+          }
+          if (logs.length === 0) return;
+          const best = logs.reduce((a, b) => parseFloat(a.weight) >= parseFloat(b.weight) ? a : b);
+
+          html += `<div class="progress-exercise">
+            <div class="progress-ex-header">
+              <div class="progress-ex-name">${esc(ex.name)}</div>
+              <div class="progress-best">🏆 ${best.weight}${ex.unit}</div>
+            </div>
+            <div class="progress-logs">
+              ${logs.map(l => `<div class="progress-log-chip"><span class="wk">Wk${l.week} </span><span class="val">${l.weight}${ex.unit}</span><span class="reps"> ×${l.reps}</span></div>`).join("")}
+            </div>
+          </div>`;
+        });
+        html += `</div>`;
+      });
+
+      if (!hasAny) {
+        html += `<div class="empty-state">
+          <div class="icon">📊</div>
+          <div class="msg">No logs yet.</div>
+          <div class="sub">Head to the Workout Plan tab and hit "Log" on each exercise after your set.</div>
+        </div>`;
+      }
+    }
+
+    html += `</div>`; // close content
+
+    app.innerHTML = html;
+    bindEvents();
+  }
+
+  // ─── EVENT BINDING ───────────────────────────────────────────────────────────
+  function bindEvents() {
+    // Week navigation
+    document.getElementById("week-prev")?.addEventListener("click", () => {
+      if (state.currentWeek > 1) setState({ currentWeek: state.currentWeek - 1 });
+    });
+    document.getElementById("week-next")?.addEventListener("click", () => {
+      if (state.currentWeek < WEEKS) setState({ currentWeek: state.currentWeek + 1 });
+    });
+
+    // Tabs
+    document.querySelectorAll("[data-tab]").forEach(btn => {
+      btn.addEventListener("click", () => setState({ tab: btn.dataset.tab }));
+    });
+
+    // Day buttons
+    document.querySelectorAll("[data-day]").forEach(btn => {
+      btn.addEventListener("click", () => setState({ activeDay: btn.dataset.day, checked: {} }));
+    });
+
+    // Checkboxes
+    document.querySelectorAll("[data-check]").forEach(el => {
+      el.addEventListener("click", () => toggleCheck(el.dataset.check));
+    });
+
+    // Log buttons
+    document.querySelectorAll("[data-log]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const i = parseInt(btn.dataset.log);
+        const current = plan.days.find(d => d.id === state.activeDay);
+        const ex = current.exercises[i];
+        openLog(state.activeDay, i, ex.name, ex);
+      });
+    });
+
+    // Modal events
+    document.getElementById("modal-overlay")?.addEventListener("click", (e) => {
+      if (e.target.id === "modal-overlay") setState({ logModal: null, logInput: { weight: "", reps: "" } });
+    });
+    document.getElementById("btn-cancel")?.addEventListener("click", () => {
+      setState({ logModal: null, logInput: { weight: "", reps: "" } });
+    });
+    document.getElementById("btn-save")?.addEventListener("click", saveLog);
+    document.getElementById("modal-weight")?.addEventListener("input", (e) => {
+      state.logInput.weight = e.target.value;
+    });
+    document.getElementById("modal-reps")?.addEventListener("input", (e) => {
+      state.logInput.reps = e.target.value;
+    });
+
+    // Phase buttons
+    document.querySelectorAll("[data-phase]").forEach(btn => {
+      btn.addEventListener("click", () => setState({ currentPhase: parseInt(btn.dataset.phase) }));
+    });
+
+    // Session tracker
+    document.querySelectorAll("[data-sess]").forEach(btn => {
+      btn.addEventListener("click", () => togglePhaseCheck(btn.dataset.sess));
+    });
+
+    // Roadmap items
+    document.querySelectorAll("[data-roadmap]").forEach(el => {
+      el.addEventListener("click", () => setState({ currentPhase: parseInt(el.dataset.roadmap) }));
+    });
+
+    // Install banner
+    document.getElementById("btn-install")?.addEventListener("click", async () => {
+      if (state.installPrompt) {
+        state.installPrompt.prompt();
+        const result = await state.installPrompt.userChoice;
+        if (result.outcome === "accepted") {
+          setState({ showInstallBanner: false, installPrompt: null });
+        }
+      }
+    });
+    document.getElementById("btn-dismiss-install")?.addEventListener("click", () => {
+      setState({ showInstallBanner: false });
+    });
+  }
+
+  // ─── PWA INSTALL PROMPT ──────────────────────────────────────────────────────
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    state.installPrompt = e;
+    setState({ showInstallBanner: true });
+  });
+
+  // ─── SERVICE WORKER ─────────────────────────────────────────────────────────
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  // ─── INITIAL RENDER ──────────────────────────────────────────────────────────
+  render();
+  </script>
+</body>
+</html>
